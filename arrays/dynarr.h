@@ -33,6 +33,24 @@ int result = dynarr_ncmp(int_arr, raw_int_arr, sizeof(raw_int_arr)/sizeof(*raw_i
 
 dynarr_free(int_arr); // free the array
 
+
+list of all interface:
+    dynarr_init
+    dynarr_free
+    dynarr_ncmp
+    dynarr_first
+    dynarr_back
+    dynarr_end
+    dynarr_len
+    dynarr_pop
+    dynarr_clear
+    dynarr_append
+    dynarr_extend
+    dynarr_reserve
+
+    dynarr_debug
+
+
   ********************************************************************/
 #ifndef INCLUDE_DYARR_DYNARR_H_
 #define INCLUDE_DYARR_DYNARR_H_
@@ -130,12 +148,12 @@ typedef struct dynarr_header_impl{
 /// \param arr_ref the reference to the first array
 /// \param other_arr the reference to the other array
 /////////////////////////////////////////////////////////////////////////////
-#define dynarr_extend(arr_ref, other) do {                \
+#define dynarr_extend(arr_ref, other) do {                    \
     uint32_t other_count = _to_dynarr_header((other))->count; \
-    /* copy yhe elements from the other to the arr_ef*/   \
-    for (uint32_t i = 0; i < other_count; i++) {          \
-        dynarr_append((arr_ref), (other)[i]);             \
-    }                                                     \
+    /* copy yhe elements from the other to the arr_ef*/       \
+    for (uint32_t i = 0; i < other_count; i++) {              \
+        dynarr_append((arr_ref), (other)[i]);                 \
+    }                                                         \
 } while(0)
 
 /////////////////////////////////////////////////////////////////////////////

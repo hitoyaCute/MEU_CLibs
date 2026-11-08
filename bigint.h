@@ -1,0 +1,4 @@
+#ifndef INCLUDE_C_LIBS_BIGINT_H_
+#define INCLUDE_C_LIBS_BIGINT_H_
+
+#endif  // INCLUDE_C_LIBS_BIGINT_H_
