@@ -65,22 +65,36 @@ inline static char str_cmp(const char *str0, const char *str1) {
 }
 
 inline static char is_numeric(char c) { return '0' <= c && c <= '9'; }
-inline static char is_aplha(char c) { return ('a' <= c && c <= 'z') || ('A' <= c && c <= 'Z'); }
-inline static char is_root(const char *s) { return strncmp(s, ROOT_SYM, ROOT_LEN) == 0; }
-inline static char is_operation(const char *op) { return *op == '+' || *op == '-' || *op == '*' || *op == '/' || *op == '^' || *op == '%' || is_root(op); }
-inline static unsigned char char_count(const char *s, char d) { unsigned char i = 0; for (; (s[i] != 0) && (i < 255); ++i) { if (s[i] != d) break; } return i; }
+inline static char is_alphaCap(char c) { return ('A' <= c && c <= 'Z'); }
+inline static char is_alphaSmal(char c) { return ('a' <= c && c <= 'z'); }
+inline static char is_aplha(char c) {
+    return is_alphaSmal(c) || is_alphaCap(c);
+}
+inline static char is_root(const char *s) {
+    return strncmp(s, ROOT_SYM, ROOT_LEN) == 0;
+}
+inline static char is_operation(const char *op) {
+    return *op == '+' || *op == '-' || *op == '*' || *op == '/' || *op == '^' ||
+           *op == '%' || is_root(op);
+}
+inline static unsigned char char_count(const char *s, char d) {
+    unsigned char i = 0;
+    for (; (s[i] != 0) && (i < 255); ++i) {
+        if (s[i] != d)
+            break;
+    }
+    return i;
+}
 
-enum EXPRESSION_TYPE : uint8_t {
-    EXPRESSION_ERROR = 255, // error while parsing, can be because of invalid
-                            // syntax or invalid token or memory allocation
-    EXPRESSION_EOF = 0,     // also used as unknown
+typedef enum EXPRESSION_TYPE : uint8_t {
+    EXPRESSION_EOF, // also used as unknown
     //** a and b is both EXPR **//
-    EXPRESSION_ADD = 1, // +
-    EXPRESSION_SUB,     // -
-    EXPRESSION_MUL,     // *
-    EXPRESSION_DIV,     // /
-    EXPRESSION_POW,     // ^
-    EXPRESSION_ROOT,    // √
+    EXPRESSION_ADD,  // +
+    EXPRESSION_SUB,  // -
+    EXPRESSION_MUL,  // *
+    EXPRESSION_DIV,  // /
+    EXPRESSION_POW,  // ^
+    EXPRESSION_ROOT, // √
     //** a is EXPR and b is unused **//
     EXPRESSION_PERCENT, // % percent
     EXPRESSION_NEG,     // -x
@@ -88,8 +102,11 @@ enum EXPRESSION_TYPE : uint8_t {
     //** a is token and b is unused **//
     EXPRESSION_VAR,   // only a
     EXPRESSION_VALUE, // only a
-};
-enum OPERATION_TYPE : bp_t {
+
+    EXPRESSION_ERROR, // error while parsing, can be because of invalid
+                      // syntax or invalid token or memory allocation
+} EXPRESSION_TYPE;
+typedef enum OPERATION_TYPE : bp_t {
     OPERATION_EOF = 0,
     OPERATION_ADD = 1, // +
     OPERATION_SUB,     // -
@@ -98,33 +115,16 @@ enum OPERATION_TYPE : bp_t {
     OPERATION_POW,     // ^
     OPERATION_ROOT,    // √
     OPERATION_PERCENT, // %
-};
-enum TOKEN_TYPE : uint8_t {
+} OPERATION_TYPE;
+typedef enum TOKEN_TYPE : uint8_t {
     TOKEN_EOF = 0,
     TOKEN_NUMBER = 1,
     TOKEN_NAME,
     TOKEN_OPERATION, // + - * / ^ % √
-    TOKEN_ASSIGN     // =
-};
-
-// binding power used when the operation is in front of its operand (unary)
-static const bp_t prefix_binding_power[] = {
-    [OPERATION_ADD] = 25,
-    [OPERATION_SUB] = 25,
-    [OPERATION_ROOT] = 32,
-};
-
-// binary expression type of each operation
-static const uint8_t operation_to_expression[] = {
-    [OPERATION_EOF] = EXPRESSION_EOF,
-    [OPERATION_ADD] = EXPRESSION_ADD,
-    [OPERATION_SUB] = EXPRESSION_SUB,
-    [OPERATION_MUL] = EXPRESSION_MUL,
-    [OPERATION_DIV] = EXPRESSION_DIV,
-    [OPERATION_POW] = EXPRESSION_POW,
-    [OPERATION_ROOT] = EXPRESSION_ROOT,
-    [OPERATION_PERCENT] = EXPRESSION_PERCENT,
-};
+    TOKEN_ASSIGN,    // =
+    TOKEN_OPAREN,    // (
+    TOKEN_CPAREN,    // )
+} TOKEN_TYPE;
 
 // tokenizer
 // conert string data into token
@@ -139,19 +139,21 @@ typedef struct tokenizer_impl {
 } tokenizer_t;
 
 // parser
+
+typedef union expr_tok_duality {
+    expr_index expr;
+    token_index tok;
+} expr_tok_duality;
 // use tokenizer and use it to form AST
 // struct that holds data of single expression
 typedef struct expression_impl {
     // lhs
     // used to tell where is the lhs of the expression, or which token it is
-    union expr_tok_duality {
-        expr_index expr;
-        token_index tok;
-    } a_as;
+    expr_tok_duality a_as;
     // rhs
     // used to tell where is the rhs of the expression
     expr_index b;
-    enum EXPRESSION_TYPE type;
+    EXPRESSION_TYPE type;
 } expression_t;
 
 // parser, also holds the tokens and expressions
@@ -177,8 +179,6 @@ static const bp_t binding_power[][2] = {
 
 // forward declaration of functions
 
-// simple routine that will try to tokenize the first token in the string
-token_t tokenize(const char *str_view);
 // tokenizer, takes a string and returns a token
 void tokenizer_start(tokenizer_t *tokenizer, const char *str_view);
 // get the current token and move the tokenizer to the next token
@@ -200,6 +200,7 @@ float parse_number(const char *str_view, size_t len);
 // nothing to parse, or EXPR_INDEX_ERROR
 expr_index parse_internal(parser_t *parser, tokenizer_t *tokenizer,
                           const char *str_view, bp_t min_power);
+expr_index parse(parser_t *parser, const char *str_view);
 // evluator
 // takes the parsed AST and evaluate, optionally takes array to a array map
 float expression_evaluate(const parser_t *parser, const char *str_view,
@@ -208,6 +209,28 @@ float expression_evaluate(const parser_t *parser, const char *str_view,
 #ifdef CALC_IMPL
 #include <math.h>
 #include <stddef.h>
+
+// binding power used when the operation is in front of its operand (unary)
+static const bp_t prefix_binding_power[] = {
+    0,  // EOF
+    25, // +
+    25, // -
+    0,  // *
+    0,  // /
+    0,  // ^
+    32, // √
+};
+// binary expression type of each operation
+static const enum EXPRESSION_TYPE operation_to_expression[] = {
+    EXPRESSION_EOF,     // OPERATION_EOF
+    EXPRESSION_ADD,     // OPERATION_ADD
+    EXPRESSION_SUB,     // OPERATION_SUB
+    EXPRESSION_MUL,     // OPERATION_MUL
+    EXPRESSION_DIV,     // OPERATION_DIV
+    EXPRESSION_POW,     // OPERATION_POW
+    EXPRESSION_ROOT,    // OPERATION_ROOT
+    EXPRESSION_PERCENT, // OPERATION_PERCENT
+};
 
 // simple routine that will try to tokenize the first token in the string
 token_t tokenize(const char *str_view) {
@@ -246,6 +269,14 @@ token_t tokenize(const char *str_view) {
         pos++;
         return (token_t){
             .pos = start, .len = pos - start, .type = TOKEN_ASSIGN};
+    } else if (str_view[pos] == '(') {
+        pos++;
+        return (token_t){
+            .pos = start, .len = pos - start, .type = TOKEN_OPAREN};
+    } else if (str_view[pos] == ')') {
+        pos++;
+        return (token_t){
+            .pos = start, .len = pos - start, .type = TOKEN_CPAREN};
     } else {
         return (token_t){.pos = start, .len = 0, .type = TOKEN_EOF};
     }
@@ -289,7 +320,8 @@ token_index parser_append_token(parser_t *parser, token_t token) {
     if (parser->tok_pool_count >= parser->tok_pool_cap) {
         size_t new_cap =
             parser->tok_pool_cap == 0 ? 4 : parser->tok_pool_cap * 2;
-        token_t *pool = REALLOC(parser->token_pool, sizeof(token_t) * new_cap);
+        token_t *pool =
+            (token_t *)REALLOC(parser->token_pool, sizeof(token_t) * new_cap);
         if (pool == NULL) {
             ERROR("Out of memory\n");
             return TOKEN_INDEX_ERROR;
@@ -309,8 +341,8 @@ expr_index parser_append_expression(parser_t *parser, expression_t expr) {
     if (parser->expr_pool_count >= parser->expr_pool_cap) {
         size_t new_cap =
             parser->expr_pool_cap == 0 ? 4 : parser->expr_pool_cap * 2;
-        expression_t *pool =
-            REALLOC(parser->expression_pool, sizeof(expression_t) * new_cap);
+        expression_t *pool = (expression_t *)REALLOC(
+            parser->expression_pool, sizeof(expression_t) * new_cap);
         if (pool == NULL) {
             ERROR("Out of memory\n");
             return EXPR_INDEX_ERROR;
@@ -399,9 +431,11 @@ expr_index parse_internal(parser_t *parser, tokenizer_t *tokenizer,
         token_index lhs_token_index = parser_append_token(parser, lhs_token);
         if (lhs_token_index == TOKEN_INDEX_ERROR)
             return EXPR_INDEX_ERROR;
-        lhs = parser_append_expression(
-            parser, (expression_t){.type = EXPRESSION_VALUE,
-                                   .a_as.tok = lhs_token_index});
+        lhs = parser_append_expression(parser, (expression_t){
+                                                   lhs_token_index,
+                                                   0,
+                                                   EXPRESSION_VALUE,
+                                               });
         if (lhs == EXPR_INDEX_ERROR)
             return EXPR_INDEX_ERROR;
         break;
@@ -412,8 +446,7 @@ expr_index parse_internal(parser_t *parser, tokenizer_t *tokenizer,
         if (lhs_token_index == TOKEN_INDEX_ERROR)
             return EXPR_INDEX_ERROR;
         lhs = parser_append_expression(
-            parser, (expression_t){.type = EXPRESSION_VAR,
-                                   .a_as.tok = lhs_token_index});
+            parser, (expression_t){lhs_token_index, 0, EXPRESSION_VAR});
         if (lhs == EXPR_INDEX_ERROR)
             return EXPR_INDEX_ERROR;
         break;
@@ -436,14 +469,26 @@ expr_index parse_internal(parser_t *parser, tokenizer_t *tokenizer,
             lhs = operand; // +x is just x
         } else {
             lhs = parser_append_expression(
-                parser, (expression_t){.type = op_type == OPERATION_SUB
-                                                   ? EXPRESSION_NEG
-                                                   : EXPRESSION_SQRT,
-                                       .a_as.expr = operand});
+                parser,
+                (expression_t){
+                    operand,
+                    0,
+                    op_type == OPERATION_SUB ? EXPRESSION_NEG : EXPRESSION_SQRT,
+                });
             if (lhs == EXPR_INDEX_ERROR)
                 return EXPR_INDEX_ERROR;
         }
         break;
+    }
+    case TOKEN_OPAREN: {
+        const expr_index inner = parse_internal(parser, tokenizer, str_view, -1); // fold the expression, expect to have CPAREN left
+        const token_t hope_cparen = tokenizer_peak(tokenizer, str_view);
+        if (hope_cparen.type != TOKEN_CPAREN)
+            // malformed expression, should fail
+            ERROR("unclosed parenthesis");
+        else if (hope_cparen.type == TOKEN_CPAREN)
+            tokenizer_next(tokenizer, str_view);
+        return inner;
     }
     case TOKEN_EOF:
         return EXPR_INDEX_EOF;
@@ -457,7 +502,8 @@ expr_index parse_internal(parser_t *parser, tokenizer_t *tokenizer,
         token_t op_token = tokenizer_peak(tokenizer, str_view);
         if (op_token.type != TOKEN_OPERATION) {
             break;
-        }
+        } else if (op_token.type == TOKEN_CPAREN)
+            break;
 
         // check the binding power of the operator
         bp_t op_type = get_operation(str_view + op_token.pos);
@@ -477,8 +523,7 @@ expr_index parse_internal(parser_t *parser, tokenizer_t *tokenizer,
         // % only has a lhs, so there is nothing to fold
         if (op_type == OPERATION_PERCENT) {
             lhs = parser_append_expression(
-                parser,
-                (expression_t){.type = EXPRESSION_PERCENT, .a_as.expr = lhs});
+                parser, (expression_t){lhs, 0, EXPRESSION_PERCENT});
             if (lhs == EXPR_INDEX_ERROR)
                 return EXPR_INDEX_ERROR;
             continue;
@@ -490,9 +535,7 @@ expr_index parse_internal(parser_t *parser, tokenizer_t *tokenizer,
             return EXPR_INDEX_ERROR;
         // construct new expression
         lhs = parser_append_expression(
-            parser, (expression_t){.type = operation_to_expression[op_type],
-                                   .a_as.expr = lhs,
-                                   .b = rhs});
+            parser, (expression_t){lhs, rhs, operation_to_expression[op_type]});
         if (lhs == EXPR_INDEX_ERROR)
             return EXPR_INDEX_ERROR;
     }
@@ -515,7 +558,6 @@ expr_index parse(parser_t *parser, const char *str_view) {
     }
     return root;
 }
-
 // evluator
 // takes the parsed AST and evaluate, optionally takes array to a array map
 float expression_evaluate(const parser_t *parser, const char *str_view,
@@ -565,7 +607,7 @@ float expression_evaluate(const parser_t *parser, const char *str_view,
             parser, str_view, parser->expression_pool[root.a_as.expr]);
         float rhs = expression_evaluate(parser, str_view,
                                         parser->expression_pool[root.b]);
-        return powf(lhs, rhs);
+        return powf(rhs, 1.f / lhs);
     }
     case EXPRESSION_PERCENT:
         return expression_evaluate(parser, str_view,
@@ -582,9 +624,10 @@ float expression_evaluate(const parser_t *parser, const char *str_view,
     case EXPRESSION_VAR: {
         return 0.f; // no support for now
     }
-    case EXPRESSION_VALUE:
+    case EXPRESSION_VALUE: {
         token_t a = parser->token_pool[root.a_as.expr];
         return parse_number(str_view + a.pos, a.len);
+    }
     default:
         return 0.f; // error
     }
