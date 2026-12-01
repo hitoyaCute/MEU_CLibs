@@ -176,7 +176,7 @@ typedef struct whatever_sparse_impl {
 static void print_sparse_int(const whatever_sparse *sparse) {
     printf("i:      | ");
     for (size_t i = 0; i < sparse->index_cap; ++i)
-        printf("%.02x | ", (int)i);
+        printf("%.02X | ", (int)i);
 
     printf("\n        -");
     for (size_t i = 0; i < sparse->index_cap; ++i)
@@ -184,15 +184,15 @@ static void print_sparse_int(const whatever_sparse *sparse) {
 
     printf("\nsparse: | ");
     for (size_t i = 0; i < sparse->index_cap; ++i)
-        printf("%.02x | ", (int)sparse->sparse[i]);
+        printf("%.02X | ", (int)sparse->sparse[i]);
 
     printf("\nlinear: | ");
     for (size_t i = 0; i < sparse->index_cap; ++i)
-        printf("%.02x | ", (int)sparse->linear[i]);
+        printf("%.02X | ", (int)sparse->linear[i]);
 
     printf("\ndata:   | ");
     for (size_t i = 0; i < sparse->lenght; ++i)
-        printf("%.02x | ", (int)sparse->data[i]);
+        printf("%.02X | ", (int)sparse->data[i]);
     printf("\n");
 }
 
@@ -205,7 +205,7 @@ static void test_INCLUDE_ARRAYS_WHATEVER_SPARSE_H_() {
     int *a = whatever_sparse_fetch(&sparse, idx);
     printf("0x%x\n", a == 0 ? 0 : *a);
     // arbitrary set, set from any index
-    whatever_sparse_set(&sparse, 4, 0x67);
+    whatever_sparse_set(&sparse, 10, 0x67);
 
     print_sparse_int(&sparse);
     whatever_sparse_free(&sparse);
