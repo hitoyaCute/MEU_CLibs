@@ -4,9 +4,20 @@
 
 // simple implementation of sparse data type
 // usage
+// typedef struct whatever_sparse_impl {
+//     // len = lenght, cap = cap
+//     int *data;
+//     // len = cap = index_cap
+//     int *linear;
+//     // len = cap = index_cap
+//     int *sparse;
+//     size_t lenght;
+//     // capacity of data only
+//     size_t cap;
+//     // capacity of sparse and linear, always >= cap
+//     size_t index_cap;
+// } whatever_sparse;
 #include <stddef.h>
-#include <stdio.h>
-#include <stdlib.h>
 
 /////////////////////////////////////////////////////////////////////////////
 /// initialize the sparse data
@@ -22,7 +33,7 @@
             fprintf(stderr, "whatever_sparse.h:%d - unable to allocate memory for initialization\n", __LINE__);   \
             exit(1);                                                                                              \
         }                                                                                                         \
-        /* set sized */                                                                                           \
+        /* set sizes */                                                                                           \
         (sparse_ref)->cap = (size);                                                                               \
         (sparse_ref)->lenght = 0;                                                                                 \
         (sparse_ref)->index_cap = (size);                                                                         \
@@ -77,7 +88,6 @@
         }                                                                                                         \
     } while (0)
 
-// should be hidden, but uhh yeah
 #define whatever_sparse__append_data(sparse_ref, item)                                                            \
     do {                                                                                                          \
         /* check in need some allocation */                                                                       \
@@ -159,6 +169,101 @@
         }                                                                                                         \
     } while (0)
 
+/////////////////////////////////////////////////////////////////////////////
+/// pop method, performs arbitrary removal of an element
+///
+/// usage `if (T* at = whatever_sparse_pop(&sparse, index))`
+///
+/// returns true if poped properly
+/////////////////////////////////////////////////////////////////////////////
+#define whatever_sparse_pop(sparse_ref, index, out_ref)                                                           \
+    ({                                                                                                            \
+        char res;                                                                                                 \
+        /* hoping this doesnt bite me later */                                                                    \
+        if ((sparse_ref)->lenght == 0 || (sparse_ref)->sparse[index] >= (sparse_ref)->lenght)                     \
+            res = 0;                                                                                              \
+        else {                                                                                                    \
+            /* move the poped data to the output address */                                                       \
+            *(out_ref) = (sparse_ref)->data[(sparse_ref)->sparse[index]];                                         \
+            /* move the last data on the dense data to the address of the target */                               \
+            size_t at_idx = (sparse_ref)->sparse[index];                                                          \
+            size_t at_id = (sparse_ref)->linear[at_idx];                                                          \
+            /* pop the last element which is now our target */                                                    \
+            (sparse_ref)->lenght--;                                                                               \
+            /* info of the last data */                                                                           \
+            size_t last_idx = (sparse_ref)->lenght;                                                               \
+            size_t last_id = (sparse_ref)->linear[last_idx];                                                      \
+            (sparse_ref)->data[at_idx] = (sparse_ref)->data[(sparse_ref)->lenght];                                \
+            /* swap the idx of last data and target */                                                            \
+            (sparse_ref)->sparse[at_id] = last_idx;                                                               \
+            (sparse_ref)->sparse[last_id] = at_idx;                                                               \
+            /* swap the id of last data and target */                                                             \
+            (sparse_ref)->linear[at_idx] = last_id;                                                               \
+            (sparse_ref)->linear[last_idx] = at_id;                                                               \
+            res = 1;                                                                                              \
+        }                                                                                                         \
+    })
+/*
+
+del at(4)
+
+Sparse: 0 1 2 3 4 5 6 7 8 9 a b c d e f
+                ^   ^
+                | last_idx
+              at_idx
+Dence:  0 1 2 3 4 5 6 7 8 9 a b c d e f
+                ^   ^
+                | last_id
+              at_id
+Data:   F I A D K D Q
+                ^   ^
+                | laxt_data
+             at_data
+
+    4
+last_id  = Dense[last_idx]
+    Q
+last_dat = Data[last_idx]
+
+   4          4
+at_idx   = Sparse[at]
+   4
+at_id    = Dense[at_idx]
+at_data  = Data[at_idx]
+
+
+- move the last data to the target
+Sparse: 0 1 2 3 4 5 6 7 8 9 a b c d e f
+                ^   ^
+                | last_idx
+              at_idx
+Dence:  0 1 2 3 4 5 6 7 8 9 a b c d e f
+                ^   ^
+                | last_id
+              at_id
+Data:   F I A D>Q<D Q
+                ^   ^
+                | laxt_data
+             at_data
+
+- decrease the lenght
+Sparse: 0 1 2 3 4 5 6 7 8 9 a b c d e f
+Dence:  0 1 2 3 4 5 6 7 8 9 a b c d e f
+Data:   F I A D Q D -
+                ^   ^
+
+- swap the idx of the last to the target
+Sparse: 0 1 2 3>6<5>4<7 8 9 a b c d e f
+Dence:  0 1 2 3 6 5 4 7 8 9 a b c d e f
+Data:   F I A D Q D -
+                ^   ^
+*/
+
+#ifdef rundd
+
+#include <stdio.h>
+#include <stdlib.h>
+
 typedef struct whatever_sparse_impl {
     // len = lenght, cap = cap
     int *data;
@@ -206,6 +311,10 @@ static void test_INCLUDE_ARRAYS_WHATEVER_SPARSE_H_() {
     printf("0x%x\n", a == 0 ? 0 : *a);
     // arbitrary set, set from any index
     whatever_sparse_set(&sparse, 10, 0x67);
+    int data;
+
+    print_sparse_int(&sparse);
+    whatever_sparse_pop(&sparse, 1, &data);
 
     print_sparse_int(&sparse);
     whatever_sparse_free(&sparse);
@@ -215,7 +324,6 @@ int main() {
     test_INCLUDE_ARRAYS_WHATEVER_SPARSE_H_();
     return 0;
 }
-#ifdef rundd
 #endif
 
 #endif // INCLUDE_ARRAYS_WHATEVER_SPARSE_H_
