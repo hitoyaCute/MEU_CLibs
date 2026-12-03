@@ -1,0 +1,6 @@
+#ifndef INCLUDE_MAP_HASHMAP_H_
+#define INCLUDE_MAP_HASHMAP_H_
+
+
+
+#endif // INCLUDE_MAP_HASHMAP_H_

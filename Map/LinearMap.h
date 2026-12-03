@@ -11,8 +11,8 @@ LINEARMAP_NAME_TYPE(const char*, int, char_int_map) d; // create the type and sp
 
 ***********************************************************************/
 
-#ifndef INCLUDE_MAP_HASHMAP_H_
-#define INCLUDE_MAP_HASHMAP_H_
+#ifndef INCLUDE_MAP_LINEARMAP_H_
+#define INCLUDE_MAP_LINEARMAP_H_
 
 #include <stdio.h>
 #include <assert.h>
