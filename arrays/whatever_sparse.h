@@ -18,6 +18,8 @@
 //     size_t index_cap;
 // } whatever_sparse;
 #include <stddef.h>
+#include <stdio.h>
+#include <stdlib.h>
 
 /////////////////////////////////////////////////////////////////////////////
 /// initialize the sparse data
@@ -180,7 +182,7 @@
     ({                                                                                                            \
         char res;                                                                                                 \
         /* hoping this doesnt bite me later */                                                                    \
-        if ((sparse_ref)->lenght == 0 || (sparse_ref)->sparse[index] >= (sparse_ref)->lenght)                     \
+        if ((sparse_ref)->lenght == 0 || (size_t)(sparse_ref)->sparse[index] >= (size_t)(sparse_ref)->lenght)     \
             res = 0;                                                                                              \
         else {                                                                                                    \
             /* move the poped data to the output address */                                                       \
@@ -202,6 +204,7 @@
             (sparse_ref)->linear[last_idx] = at_id;                                                               \
             res = 1;                                                                                              \
         }                                                                                                         \
+        res;                                                                                                      \
     })
 /*
 
@@ -258,12 +261,29 @@ Dence:  0 1 2 3 6 5 4 7 8 9 a b c d e f
 Data:   F I A D Q D -
                 ^   ^
 */
+#define whatever_sparse_reserve(sparse_ref, count)                                                                \
+    do {                                                                                                          \
+        /* check in need some allocation */                                                                       \
+        if ((sparse_ref)->cap <= (count)) {                                                                       \
+            /* allocate for the data only */                                                                      \
+            size_t new_cap = (sparse_ref)->cap;                                                                   \
+            /* 2 should be fine ig.. */                                                                           \
+            while (new_cap <= (count))                                                                            \
+                new_cap *= 2;                                                                                     \
+            void *new_data = realloc((sparse_ref)->data, sizeof *(sparse_ref)->data * new_cap);                   \
+            /* check if allocation succeed */                                                                     \
+            if (new_data == 0) {                                                                                  \
+                fprintf(stderr, "whatever_sparse.h:%d - unable to allocate more memory for sparse data\n",        \
+                        __LINE__);                                                                                \
+                exit(1);                                                                                          \
+            }                                                                                                     \
+            /* place the new address to the data */                                                               \
+            (sparse_ref)->data = new_data;                                                                        \
+            (sparse_ref)->cap = new_cap;                                                                          \
+        }                                                                                                         \
+    } while (0)
 
 #ifdef rundd
-
-#include <stdio.h>
-#include <stdlib.h>
-
 typedef struct whatever_sparse_impl {
     // len = lenght, cap = cap
     int *data;
